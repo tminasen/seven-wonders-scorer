@@ -36,7 +36,7 @@
     "@angular/cli": "21.2.24",
     "@angular/compiler-cli": "21.2.23",
     "@types/jest": "30.0.0",
-    "@types/node": "18.16.9",
+    "@types/node": "^24",
     "angular-cli-ghpages": "2.0.2",
     "cypress": "15.21.1",
     "jest": "30.0.0",
