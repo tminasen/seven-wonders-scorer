@@ -72,6 +72,21 @@ describe('Zod Schema Validation', () => {
       }
     });
 
+    it('should pass validation when username is an inherited Object.prototype property name', () => {
+      // Given
+      const inheritedNames = ['toString', 'valueOf', 'hasOwnProperty', 'isPrototypeOf'];
+
+      for (const name of inheritedNames) {
+        const payload = { roomName: 'my-room', username: name };
+
+        // When
+        const result = joinRoomSchema.safeParse(payload);
+
+        // Then
+        expect(result.success).toBe(true);
+      }
+    });
+
     it('should fail validation when payload contains unrecognized keys', () => {
       // Given
       const payload = { roomName: 'my-room', username: 'alice', extra: 1 };

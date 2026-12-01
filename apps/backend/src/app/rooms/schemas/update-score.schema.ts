@@ -19,9 +19,9 @@ export const scienceScoreSchema = z
   .strict();
 
 /**
- * 科学スコアの型定義
+ * 科学スコアの更新内容の型定義（各値は省略可能）
  */
-export type ScienceScore = z.infer<typeof scienceScoreSchema>;
+export type ScienceScoreUpdate = z.infer<typeof scienceScoreSchema>;
 
 /**
  * スコアデータの検証スキーマ
@@ -53,9 +53,9 @@ export const scoreSchema = z
   .strict();
 
 /**
- * スコアデータの型定義
+ * スコアの更新内容の型定義（各値は省略可能）
  */
-export type Score = z.infer<typeof scoreSchema>;
+export type ScoreUpdate = z.infer<typeof scoreSchema>;
 
 /**
  * スコア更新要求の検証スキーマ
