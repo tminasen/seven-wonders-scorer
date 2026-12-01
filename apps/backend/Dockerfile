@@ -2,7 +2,7 @@
 #   docker build -f apps/backend/Dockerfile -t seven-wonders-backend .
 
 # ---- ビルドステージ ----
-FROM node:24-slim AS build
+FROM node:25-slim AS build
 RUN corepack enable
 WORKDIR /repo
 
@@ -18,7 +18,7 @@ RUN pnpm --filter @seven-wonders/backend build \
  && pnpm --filter @seven-wonders/backend deploy --prod --legacy /out
 
 # ---- 実行ステージ ----
-FROM node:24-slim
+FROM node:25-slim
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build --chown=node:node /out/package.json ./package.json
