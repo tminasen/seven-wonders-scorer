@@ -249,6 +249,41 @@ describe('RoomsService', () => {
       expect(updated?.scienceScore).toEqual({ gear: 4, compass: 2, tablet: 3 });
     });
 
+    it('should update every score field when all fields are sent', () => {
+      // Given
+      const roomId = service.joinRoom('client-1', 'room', 'alice');
+      const update = {
+        civilScore: 1,
+        militaryScore: 2,
+        scienceScore: { gear: 3, compass: 4, tablet: 5 },
+        commercialScore: 6,
+        guildScore: 7,
+        cityScore: 8,
+        leaderScore: 9,
+        coinScore: 10,
+        wonderScore: 11,
+      };
+
+      // When
+      const updated = service.updateScore(roomId, 'alice', update);
+
+      // Then
+      const expected = { username: 'alice', ...update };
+      expect(updated).toEqual(expected);
+      expect(service.getRoomData(roomId)?.scores['alice']).toEqual(expected);
+    });
+
+    it('should return null when the room does not exist', () => {
+      // Given
+      const roomId = 'no-such-room';
+
+      // When
+      const updated = service.updateScore(roomId, 'alice', { civilScore: 1 });
+
+      // Then
+      expect(updated).toBeNull();
+    });
+
     it('should deliver scores as an object keyed by username that survives JSON serialization', () => {
       // Given
       const roomId = service.joinRoom('client-1', 'room', 'alice');
