@@ -141,4 +141,176 @@ describe('RoomsService', () => {
       expect(clientMap).toBeInstanceOf(Map);
     });
   });
+
+  describe('scores', () => {
+    /** Object.prototype から継承されるプロパティ名（予約語チェックを通るもの） */
+    const inheritedNames = [
+      'toString',
+      'valueOf',
+      'hasOwnProperty',
+      'isPrototypeOf',
+      'propertyIsEnumerable',
+      'toLocaleString',
+      '__defineGetter__',
+      '__lookupGetter__',
+    ];
+
+    /**
+     * 初期スコアの期待値を返す
+     * @param username ユーザー名
+     */
+    const initialScore = (username: string) => ({
+      username,
+      civilScore: 0,
+      militaryScore: 0,
+      scienceScore: { gear: 0, compass: 0, tablet: 0 },
+      commercialScore: 0,
+      guildScore: 0,
+      cityScore: 0,
+      leaderScore: 0,
+      coinScore: 0,
+      wonderScore: 0,
+    });
+
+    it.each(inheritedNames)('should create an initial score when user "%s" joins a room', (username) => {
+      // Given
+      const clientId = 'client-1';
+
+      // When
+      const roomId = service.joinRoom(clientId, 'room', username);
+
+      // Then
+      const scores = service.getRoomData(roomId)?.scores ?? {};
+      expect(Object.keys(scores)).toEqual([username]);
+      expect(scores[username]).toEqual(initialScore(username));
+    });
+
+    it.each(inheritedNames)('should create an initial score when user "%s" is added to a room', (username) => {
+      // Given
+      const roomId = service.joinRoom('client-1', 'room', 'alice');
+
+      // When
+      service.addUserToRoom(roomId, username);
+
+      // Then
+      const scores = service.getRoomData(roomId)?.scores ?? {};
+      expect(Object.keys(scores)).toEqual(['alice', username]);
+      expect(scores[username]).toEqual(initialScore(username));
+    });
+
+    it.each(inheritedNames)('should update the score when user "%s" updates it', (username) => {
+      // Given
+      const roomId = service.joinRoom('client-1', 'room', username);
+
+      // When
+      const updated = service.updateScore(roomId, username, { civilScore: 5, militaryScore: -2 });
+
+      // Then
+      const expected = { ...initialScore(username), civilScore: 5, militaryScore: -2 };
+      expect(updated).toEqual(expected);
+      expect(service.getRoomData(roomId)?.scores[username]).toEqual(expected);
+    });
+
+    it.each(inheritedNames)('should return null when user "%s" has not joined the room', (username) => {
+      // Given
+      const roomId = service.joinRoom('client-1', 'room', 'alice');
+
+      // When
+      const updated = service.updateScore(roomId, username, { civilScore: 5 });
+
+      // Then
+      expect(updated).toBeNull();
+      expect(Object.keys(service.getRoomData(roomId)?.scores ?? {})).toEqual(['alice']);
+    });
+
+    it('should keep the existing score when the same user rejoins after leaving', () => {
+      // Given
+      const roomId = service.joinRoom('client-1', 'room', 'toString');
+      service.joinRoom('client-2', 'room', 'alice');
+      service.updateScore(roomId, 'toString', { civilScore: 7 });
+      service.leaveRoom('client-1');
+
+      // When
+      service.joinRoom('client-3', 'room', 'toString');
+
+      // Then
+      expect(service.getRoomData(roomId)?.scores['toString']?.civilScore).toBe(7);
+    });
+
+    it('should keep the other science values when only part of scienceScore is updated', () => {
+      // Given
+      const roomId = service.joinRoom('client-1', 'room', 'alice');
+      service.updateScore(roomId, 'alice', { scienceScore: { gear: 1, compass: 2, tablet: 3 } });
+
+      // When
+      const updated = service.updateScore(roomId, 'alice', { scienceScore: { gear: 4 } });
+
+      // Then
+      expect(updated?.scienceScore).toEqual({ gear: 4, compass: 2, tablet: 3 });
+    });
+
+    it('should update every score field when all fields are sent', () => {
+      // Given
+      const roomId = service.joinRoom('client-1', 'room', 'alice');
+      const update = {
+        civilScore: 1,
+        militaryScore: 2,
+        scienceScore: { gear: 3, compass: 4, tablet: 5 },
+        commercialScore: 6,
+        guildScore: 7,
+        cityScore: 8,
+        leaderScore: 9,
+        coinScore: 10,
+        wonderScore: 11,
+      };
+
+      // When
+      const updated = service.updateScore(roomId, 'alice', update);
+
+      // Then
+      const expected = { username: 'alice', ...update };
+      expect(updated).toEqual(expected);
+      expect(service.getRoomData(roomId)?.scores['alice']).toEqual(expected);
+    });
+
+    it('should return null when the room does not exist', () => {
+      // Given
+      const roomId = 'no-such-room';
+
+      // When
+      const updated = service.updateScore(roomId, 'alice', { civilScore: 1 });
+
+      // Then
+      expect(updated).toBeNull();
+    });
+
+    it('should deliver scores as an object keyed by username that survives JSON serialization', () => {
+      // Given
+      const roomId = service.joinRoom('client-1', 'room', 'alice');
+      service.addUserToRoom(roomId, 'valueOf');
+      service.updateScore(roomId, 'valueOf', { wonderScore: 9 });
+
+      // When
+      const delivered = JSON.parse(JSON.stringify(service.getRoomData(roomId)));
+
+      // Then
+      expect(delivered.scores).toEqual({
+        alice: initialScore('alice'),
+        valueOf: { ...initialScore('valueOf'), wonderScore: 9 },
+      });
+    });
+
+    it('should not share score state between snapshots returned by getRoomData', () => {
+      // Given
+      const roomId = service.joinRoom('client-1', 'room', 'alice');
+      const before = service.getRoomData(roomId);
+
+      // When
+      service.updateScore(roomId, 'alice', { civilScore: 3 });
+
+      // Then
+      expect(before?.scores['alice']?.civilScore).toBe(0);
+      expect(service.getRoomData(roomId)?.scores['alice']?.civilScore).toBe(3);
+    });
+  });
 });

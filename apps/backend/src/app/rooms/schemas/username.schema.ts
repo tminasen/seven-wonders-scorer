@@ -2,6 +2,9 @@ import { z } from 'zod';
 
 /**
  * 予約語のリスト（プロトタイプ汚染対策）
+ *
+ * サーバー内部のスコアは Map で持つためユーザー名をオブジェクトのキーにしないが、
+ * 配信時やクライアント側ではユーザー名をキーにしたオブジェクトとして扱うため、多層防御として残す。
  */
 const RESERVED_KEYWORDS = ['__proto__', 'constructor', 'prototype'] as const;
 

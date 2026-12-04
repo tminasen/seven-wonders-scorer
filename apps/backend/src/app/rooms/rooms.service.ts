@@ -1,9 +1,11 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { v4 as uuidv4 } from 'uuid';
 import { WsException } from '@nestjs/websockets';
+import { Score } from './types/score';
+import { ScoreUpdate } from './schemas/update-score.schema';
 
 /**
- * ルームの内部状態を表すデータモデル
+ * クライアントへ配信するルームのデータモデル
  */
 export interface RoomData {
   /** ルームの一意な識別子 */
@@ -19,10 +21,21 @@ export interface RoomData {
     /** クライアントのSocket ID */
     readonly clientId: string;
   }>;
-  /** ユーザーごとのスコアマップ */
-  readonly scores: Readonly<Record<string, any>>;
+  /** ユーザー名をキーにしたスコア（内部の Map を配信用に変換したもの） */
+  readonly scores: Readonly<Record<string, Score>>;
   /** 最終アクティビティのタイムスタンプ（ミリ秒） */
   readonly lastActivityAt: number;
+}
+
+/**
+ * サービス内部で保持するルームの状態
+ */
+interface RoomState extends Omit<RoomData, 'scores'> {
+  /**
+   * ユーザー名をキーにしたスコア。
+   * ユーザー名を通常オブジェクトのキーにすると toString などの継承プロパティと衝突するため、Map で持つ。
+   */
+  readonly scores: ReadonlyMap<string, Score>;
 }
 
 /**
@@ -31,7 +44,7 @@ export interface RoomData {
 @Injectable()
 export class RoomsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(RoomsService.name);
-  private readonly rooms: Map<string, RoomData> = new Map();
+  private readonly rooms: Map<string, RoomState> = new Map();
   private readonly clientRoomMap: Map<string, string> = new Map();
   /** アイドルルームをクリーンアップするためのインターバルタイマー */
   private cleanupInterval: NodeJS.Timeout | null = null;
@@ -129,7 +142,7 @@ export class RoomsService implements OnModuleInit, OnModuleDestroy {
     const room = this.rooms.get(roomId);
     if (room) {
       const updatedUsers = room.users.filter(user => user.clientId !== clientId);
-      const updatedRoom: RoomData = {
+      const updatedRoom: RoomState = {
         ...room,
         users: updatedUsers,
         lastActivityAt: Date.now(),
@@ -171,12 +184,9 @@ export class RoomsService implements OnModuleInit, OnModuleDestroy {
     };
     const updatedUsers = [...room.users, newUser];
     
-    const updatedScores = {
-      ...room.scores,
-      [username]: this.getInitialScore(username),
-    };
+    const updatedScores = new Map(room.scores).set(username, this.getInitialScore(username));
     
-    const updatedRoom: RoomData = {
+    const updatedRoom: RoomState = {
       ...room,
       users: updatedUsers,
       scores: updatedScores,
@@ -221,9 +231,9 @@ export class RoomsService implements OnModuleInit, OnModuleDestroy {
     const updatedUsers = [...room.users, newUser];
     
     // スコアの初期化
-    const updatedScores = { ...room.scores };
-    if (!updatedScores[username]) {
-      updatedScores[username] = this.getInitialScore(username);
+    const updatedScores = new Map(room.scores);
+    if (!updatedScores.has(username)) {
+      updatedScores.set(username, this.getInitialScore(username));
     }
     
     // 新しいルームデータを作成
@@ -242,7 +252,7 @@ export class RoomsService implements OnModuleInit, OnModuleDestroy {
    * @param username ユーザー名
    * @returns 初期化されたスコアオブジェクト
    */
-  private getInitialScore(username: string) {
+  private getInitialScore(username: string): Score {
     return {
       username,
       civilScore: 0,
@@ -263,12 +273,12 @@ export class RoomsService implements OnModuleInit, OnModuleDestroy {
    * @param roomName ルーム名
    * @returns 作成されたルームデータ
    */
-  private createRoom(roomId: string, roomName: string): RoomData {
-    const newRoom: RoomData = {
+  private createRoom(roomId: string, roomName: string): RoomState {
+    const newRoom: RoomState = {
       id: roomId,
       name: roomName,
       users: [],
-      scores: {},
+      scores: new Map(),
       lastActivityAt: Date.now(),
     };
     this.rooms.set(roomId, newRoom);
@@ -301,28 +311,35 @@ export class RoomsService implements OnModuleInit, OnModuleDestroy {
    * @returns ルームデータ
    */
   getRoomData(roomId: string): RoomData | undefined {
-    return this.rooms.get(roomId);
+    const room = this.rooms.get(roomId);
+    return room ? this.toRoomData(room) : undefined;
+  }
+
+  /**
+   * 内部のルーム状態を配信用のデータに変換する
+   * @param room ルームの内部状態
+   * @returns スコアをユーザー名をキーにしたオブジェクトに変換したルームデータ
+   */
+  private toRoomData(room: RoomState): RoomData {
+    // Object.fromEntries は自身のプロパティとして定義するため、継承プロパティ名のキーでも上書きや汚染は起きない
+    return { ...room, scores: Object.fromEntries(room.scores) };
   }
 
   /**
    * スコアを更新する
    * @param roomId ルームID
    * @param username ユーザー名
-   * @param score 更新するスコア
-   * @returns 更新されたスコア
+   * @param update 更新するスコア（省略した項目は現在の値のまま）
+   * @returns 更新されたスコア。ルームまたはユーザーのスコアがなければ null
    */
-  updateScore(roomId: string, username: string, score: any): any | null {
+  updateScore(roomId: string, username: string, update: ScoreUpdate): Score | null {
     const room = this.rooms.get(roomId);
-    if (!room || !room.scores[username]) return null;
+    const current = room?.scores.get(username);
+    if (!room || !current) return null;
     
-    // スコアを更新（イミュータブルに新しいオブジェクトを作成）
-    const updatedScores = {
-      ...room.scores,
-      [username]: {
-        ...room.scores[username],
-        ...score,
-      },
-    };
+    // スコアを更新（イミュータブルに新しい Map を作成）
+    const updatedScore = this.mergeScore(current, update);
+    const updatedScores = new Map(room.scores).set(username, updatedScore);
     
     // 新しいルームデータを作成
     this.rooms.set(roomId, {
@@ -331,7 +348,32 @@ export class RoomsService implements OnModuleInit, OnModuleDestroy {
       lastActivityAt: Date.now(),
     });
     
-    return updatedScores[username];
+    return updatedScore;
+  }
+
+  /**
+   * 現在のスコアに更新内容を反映する
+   * @param current 現在のスコア
+   * @param update 更新内容（省略した項目は現在の値のまま）
+   * @returns 更新後のスコア
+   */
+  private mergeScore(current: Score, update: ScoreUpdate): Score {
+    return {
+      ...current,
+      civilScore: update.civilScore ?? current.civilScore,
+      militaryScore: update.militaryScore ?? current.militaryScore,
+      scienceScore: {
+        gear: update.scienceScore?.gear ?? current.scienceScore.gear,
+        compass: update.scienceScore?.compass ?? current.scienceScore.compass,
+        tablet: update.scienceScore?.tablet ?? current.scienceScore.tablet,
+      },
+      commercialScore: update.commercialScore ?? current.commercialScore,
+      guildScore: update.guildScore ?? current.guildScore,
+      cityScore: update.cityScore ?? current.cityScore,
+      leaderScore: update.leaderScore ?? current.leaderScore,
+      coinScore: update.coinScore ?? current.coinScore,
+      wonderScore: update.wonderScore ?? current.wonderScore,
+    };
   }
 
   /**
@@ -350,7 +392,7 @@ export class RoomsService implements OnModuleInit, OnModuleDestroy {
    * @returns ルームデータの配列
    */
   getAllRooms(): ReadonlyArray<RoomData> {
-    return Array.from(this.rooms.values());
+    return Array.from(this.rooms.values(), (room) => this.toRoomData(room));
   }
 }
 
