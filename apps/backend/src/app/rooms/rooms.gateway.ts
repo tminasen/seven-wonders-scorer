@@ -60,14 +60,14 @@ export class RoomsGateway {
    */
   handleDisconnect(client: Socket) {
     this.logger.log(`Client disconnected: ${client.id}`);
-    this.roomsService.leaveRoom(client.id);
-    
-    const roomId = this.roomsService.getRoomIdByClientId(client.id);
-    if (roomId) {
-      const roomData = this.roomsService.getRoomData(roomId);
-      if (roomData) {
-        this.server.to(roomId).emit('roomData', roomData);
-      }
+    const roomId = this.roomsService.leaveRoom(client.id);
+    if (!roomId) {
+      return;
+    }
+
+    const roomData = this.roomsService.getRoomData(roomId);
+    if (roomData) {
+      this.server.to(roomId).emit('roomData', roomData);
     }
   }
 
