@@ -1,6 +1,19 @@
 <div class="flex flex-col items-center justify-center min-h-[70vh] p-4">
   <div class="w-full max-w-md p-6 bg-white rounded-lg shadow-md">
-    <h2 class="text-text_black text-2xl font-bold text-center mb-6">7 Wonders Scorer - ログイン</h2>
+    <h2 class="text-text_black text-2xl font-bold text-center mb-6">7 Wonders Scorer - ルームに参加</h2>
+
+    <!-- ログイン中のアカウント -->
+    <div class="flex items-center justify-between mb-4 text-sm text-gray-600">
+      <span data-testid="signed-in-as">{{ displayName }} でログイン中</span>
+      <button
+        type="button"
+        class="text-blue-600 hover:underline"
+        (click)="signOut()"
+        data-testid="sign-out"
+        >
+        ログアウト
+      </button>
+    </div>
 
     <form [formGroup]="loginForm" (ngSubmit)="login()" class="space-y-4">
       <!-- ルーム名入力 -->
@@ -68,7 +81,7 @@
             </svg>
           </span>
         }
-        {{ isLoading ? 'ログイン中...' : 'ログイン' }}
+        {{ isLoading ? '参加中...' : '参加する' }}
       </button>
     </form>
 
