@@ -7,6 +7,7 @@
     "dev": "pnpm --parallel --filter \"@seven-wonders/frontend\" --filter \"@seven-wonders/backend\" dev",
     "dev:frontend": "pnpm --filter @seven-wonders/frontend dev",
     "dev:backend": "pnpm --filter @seven-wonders/backend dev",
+    "dev:auth-emulator": "pnpm dlx firebase-tools@15.39.0 emulators:start --only auth --project demo-seven-wonders-scorer",
     "build": "pnpm -r build",
     "build:frontend": "pnpm --filter @seven-wonders/frontend build",
     "build:backend": "pnpm --filter @seven-wonders/backend build",

@@ -17,7 +17,17 @@ pnpm dev
 # Start individual services
 pnpm dev:frontend     # Angular dev server at http://localhost:4200
 pnpm dev:backend      # NestJS server with hot reload
+pnpm dev:auth-emulator # Firebase Auth emulator at 127.0.0.1:9099 (needs Java)
 ```
+
+The backend verifies Firebase ID tokens on every WebSocket connection, so it needs
+`FIREBASE_PROJECT_ID`. For local development, run the Auth emulator and start the backend with:
+
+```bash
+FIREBASE_PROJECT_ID=demo-seven-wonders-scorer FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 pnpm dev
+```
+
+Never set `FIREBASE_AUTH_EMULATOR_HOST` in production (the backend refuses to start if `NODE_ENV=production`).
 
 ### Build
 
@@ -76,6 +86,13 @@ Key service layer:
 - `ScoreService` - Score state management with computed totals
 - `RoomService` - Room join/leave operations
 - `UserService` - User session management
+
+### Authentication (Firebase Authentication, Google sign-in)
+
+- Flow: `/sign-in` (Google) → `/login` (room name & username) → `/score`. `authGuard` protects `/login` and `/score`
+- Frontend: `FirebaseAuthClient` wraps the Firebase JS SDK; `AuthService` exposes signals. Tests replace the client with `FakeFirebaseAuthClient` (`src/test-setup.ts`)
+- WebSocket: the client sends the ID token in the Socket.IO handshake `auth.token`; the backend middleware (`apps/backend/src/app/auth/`) verifies it with the Firebase Admin SDK and rejects the connection with `unauthorized`
+- Users are identified by Firebase `uid`, never by email. Only `google.com` is accepted as a sign-in provider
 
 ### Backend (NestJS 10)
 
