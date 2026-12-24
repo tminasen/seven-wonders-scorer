@@ -7,6 +7,7 @@
     "dev": "pnpm --parallel --filter \"@seven-wonders/frontend\" --filter \"@seven-wonders/backend\" dev",
     "dev:frontend": "pnpm --filter @seven-wonders/frontend dev",
     "dev:backend": "pnpm --filter @seven-wonders/backend dev",
+    "dev:auth-emulator": "pnpm dlx firebase-tools@15.39.0 emulators:start --only auth --project demo-seven-wonders-scorer",
     "build": "pnpm -r build",
     "build:frontend": "pnpm --filter @seven-wonders/frontend build",
     "build:backend": "pnpm --filter @seven-wonders/backend build",
@@ -37,7 +38,9 @@
   "pnpm": {
     "overrides": {
       "multer": "^2.3.0",
-      "qs": "^6.16.0"
+      "qs": "^6.16.0",
+      "faye-websocket>websocket-driver": "^0.8.3",
+      "jsonwebtoken>semver": "^7.8.6"
     }
   },
   "packageManager": "pnpm@10.33.0+sha512.10568bb4a6afb58c9eb3630da90cc9516417abebd3fabbe6739f0ae795728da1491e9db5a544c76ad8eb7570f5c4bb3d6c637b2cb41bfdcdb47fa823c8649319"

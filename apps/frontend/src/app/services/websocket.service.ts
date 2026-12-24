@@ -1,7 +1,11 @@
 import { Injectable } from '@angular/core';
 import { Socket, io } from 'socket.io-client';
-import { Observable, BehaviorSubject } from 'rxjs';
+import { Observable, BehaviorSubject, Subject } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { AuthService } from '../auth/auth.service';
+
+/** サーバーが ID トークンの検証に失敗したときに返すエラーメッセージ */
+export const UNAUTHORIZED_ERROR = 'unauthorized';
 
 /**
  * WebSocketサービス
@@ -26,11 +30,23 @@ export class WebSocketService {
    */
   private readonly roomData = new BehaviorSubject<any>(null);
 
-  constructor() {
+  /**
+   * 接続エラー（サーバーが接続を拒否したときのメッセージ）
+   */
+  private readonly connectionError = new Subject<string>();
+
+  constructor(private readonly authService: AuthService) {
     // Socket.IOクライアントの初期化
+    // auth を関数にすると、再接続のたびに呼ばれるので、その時点の ID トークンを送れる
     this.socket = io(environment.apiUrl, {
       transports: ['websocket'],
       autoConnect: false,
+      auth: (callback) => {
+        this.authService.getIdToken().then(
+          (token) => callback(token ? { token } : {}),
+          () => callback({}),
+        );
+      },
     });
     
     // 接続イベントのリスナー
@@ -45,6 +61,11 @@ export class WebSocketService {
       this.connectionStatus.next(false);
     });
     
+    // 接続エラーのリスナー（ID トークンの検証に失敗した場合は UNAUTHORIZED_ERROR が届く）
+    this.socket.on('connect_error', (error: Error) => {
+      this.connectionError.next(error.message);
+    });
+
     // ルームデータ更新イベントのリスナー
     this.socket.on('roomData', (data: any) => {
       this.roomData.next(data);
@@ -119,6 +140,14 @@ export class WebSocketService {
    */
   public getConnectionStatus(): Observable<boolean> {
     return this.connectionStatus.asObservable();
+  }
+
+  /**
+   * 接続エラーのObservableを取得する
+   * @returns 接続エラーのメッセージのObservable
+   */
+  public getConnectionError(): Observable<string> {
+    return this.connectionError.asObservable();
   }
 
   /**

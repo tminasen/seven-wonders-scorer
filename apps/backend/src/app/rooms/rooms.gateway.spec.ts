@@ -4,6 +4,7 @@ import { RoomsGateway } from './rooms.gateway';
 import { RoomsService } from './rooms.service';
 import { GATEWAY_OPTIONS } from '@nestjs/websockets/constants';
 import { Server, Socket } from 'socket.io';
+import { IdTokenVerifier } from '../auth/id-token-verifier';
 
 describe('RoomsGateway', () => {
   let gateway: RoomsGateway;
@@ -13,7 +14,11 @@ describe('RoomsGateway', () => {
     process.env.CORS_ORIGIN = '';
     
     const module: TestingModule = await Test.createTestingModule({
-      providers: [RoomsGateway, RoomsService],
+      providers: [
+        RoomsGateway,
+        RoomsService,
+        { provide: IdTokenVerifier, useValue: { verify: jest.fn() } },
+      ],
     }).compile();
 
     gateway = module.get<RoomsGateway>(RoomsGateway);
@@ -40,6 +45,25 @@ describe('RoomsGateway', () => {
     
     // Then
     expect(options?.cors?.origin).toBe('http://localhost:4200');
+  });
+
+  describe('afterInit', () => {
+    it('should register a middleware that rejects connections without an ID token', async () => {
+      // Given
+      const use = jest.fn();
+      const server = { use } as unknown as Server;
+
+      // When
+      gateway.afterInit(server);
+      const middleware = use.mock.calls[0][0];
+      const error = await new Promise<Error | undefined>((resolve) => {
+        middleware({ handshake: { auth: {} }, data: {} }, resolve);
+      });
+
+      // Then
+      expect(use).toHaveBeenCalledTimes(1);
+      expect(error?.message).toBe('unauthorized');
+    });
   });
 
   describe('handleDisconnect', () => {

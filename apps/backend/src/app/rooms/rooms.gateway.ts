@@ -4,6 +4,7 @@ import {
   MessageBody,
   WebSocketServer,
   ConnectedSocket,
+  OnGatewayInit,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
 import { Logger, UseFilters, UseGuards } from '@nestjs/common';
@@ -14,6 +15,8 @@ import { updateScoreSchema, UpdateScorePayload } from './schemas/update-score.sc
 import { ZodValidationPipe } from './pipes/zod-validation.pipe';
 import { WsValidationFilter } from './filters/ws-validation.filter';
 import { RateLimitGuard } from './guards/rate-limit.guard';
+import { IdTokenVerifier } from '../auth/id-token-verifier';
+import { createSocketAuthMiddleware } from '../auth/socket-auth.middleware';
 
 /**
  * WebSocketゲートウェイ - ルーム関連の通信を処理
@@ -26,7 +29,7 @@ import { RateLimitGuard } from './guards/rate-limit.guard';
   },
   maxHttpBufferSize: 10 * 1024,
 })
-export class RoomsGateway {
+export class RoomsGateway implements OnGatewayInit {
   @WebSocketServer() server!: Server;
   private readonly logger = new Logger(RoomsGateway.name);
 
@@ -34,14 +37,30 @@ export class RoomsGateway {
    * RoomsGateway を初期化します。
    * 
    * @param roomsService ルーム管理サービス
+   * @param idTokenVerifier ソーシャルログインの ID トークン検証器
    */
-  constructor(private readonly roomsService: RoomsService) {
+  constructor(
+    private readonly roomsService: RoomsService,
+    private readonly idTokenVerifier: IdTokenVerifier,
+  ) {
     this.roomsService.onRoomExpired = (roomId: string) => {
       if (this.server) {
         this.server.to(roomId).emit('roomExpired');
         this.server.in(roomId).disconnectSockets();
       }
     };
+  }
+
+  /**
+   * サーバー初期化時の処理
+   *
+   * 接続を受け付ける前に ID トークンを検証するミドルウェアを登録する。
+   * 検証に失敗した接続は `handleConnection` やイベントハンドラーまで届かない。
+   *
+   * @param server Socket.IO サーバー
+   */
+  afterInit(server: Server) {
+    server.use(createSocketAuthMiddleware(this.idTokenVerifier));
   }
 
   /**

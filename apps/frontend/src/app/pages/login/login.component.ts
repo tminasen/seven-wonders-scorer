@@ -2,12 +2,16 @@ import { Component, OnDestroy } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CommonModule } from '@angular/common';
-import { WebSocketService } from '../../services/websocket.service';
+import {
+  UNAUTHORIZED_ERROR,
+  WebSocketService,
+} from '../../services/websocket.service';
+import { AuthService } from '../../auth/auth.service';
 import { Subscription } from 'rxjs';
 
 /**
- * ログイン画面コンポーネント
- * ルーム名とユーザー名を入力してログインする
+ * ルーム入力画面コンポーネント
+ * Google アカウントでログインしたあと、ルーム名とユーザー名を入力してルームに参加する
  */
 @Component({
   selector: 'seven-wonders-scorer-login',
@@ -41,18 +45,42 @@ export class LoginComponent implements OnDestroy {
    */
   private subscription: Subscription | null = null;
 
+  /**
+   * 接続エラーのサブスクリプション
+   */
+  private readonly connectionErrorSubscription: Subscription;
+
   constructor(
     private readonly router: Router,
     private readonly formBuilder: FormBuilder,
     private readonly webSocketService: WebSocketService,
+    private readonly authService: AuthService,
   ) {
     this.loginForm = this.formBuilder.group({
       roomName: ['', Validators.required],
       username: ['', Validators.required],
     });
     
+    // サーバーがログインを確認できなかった場合は、ログインし直してもらう
+    this.connectionErrorSubscription = this.webSocketService
+      .getConnectionError()
+      .subscribe((message) => {
+        if (message === UNAUTHORIZED_ERROR) {
+          this.errorMessage =
+            'ログインを確認できませんでした。ログアウトして、もう一度ログインしてください。';
+          this.isLoading = false;
+        }
+      });
+
     // WebSocket接続を開始
     this.webSocketService.connect();
+  }
+
+  /**
+   * ログイン中のユーザーの表示名
+   */
+  public get displayName(): string {
+    return this.authService.user()?.displayName ?? 'Google アカウント';
   }
   
   /**
@@ -63,6 +91,18 @@ export class LoginComponent implements OnDestroy {
     if (this.subscription) {
       this.subscription.unsubscribe();
     }
+    this.connectionErrorSubscription.unsubscribe();
+  }
+
+  /**
+   * Google アカウントからログアウトし、ログイン画面に戻る
+   */
+  public async signOut(): Promise<void> {
+    this.webSocketService.disconnect();
+    localStorage.removeItem('roomName');
+    localStorage.removeItem('username');
+    await this.authService.signOut();
+    await this.router.navigate(['/sign-in']);
   }
 
   /**

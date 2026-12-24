@@ -2,8 +2,13 @@ import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from './app/app.module';
+import { IdTokenVerifier } from './app/auth/id-token-verifier';
 import { RoomsService } from './app/rooms/rooms.service';
 import { configureApp, resolvePort } from './configure-app';
+
+// firebase-admin/auth は ESM 専用の jose を require するため Jest では読み込めない。
+// このテストは認証を扱わないので、モジュールごと差し替える。
+jest.mock('firebase-admin/auth', () => ({ getAuth: jest.fn() }));
 
 describe('configure-app', () => {
   describe('resolvePort', () => {
@@ -48,7 +53,10 @@ describe('configure-app', () => {
     async function createApp(): Promise<INestApplication> {
       const moduleRef = await Test.createTestingModule({
         imports: [AppModule],
-      }).compile();
+      })
+        .overrideProvider(IdTokenVerifier)
+        .useValue({ verify: jest.fn() })
+        .compile();
       return moduleRef.createNestApplication();
     }
 
