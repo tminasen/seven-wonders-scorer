@@ -20,7 +20,9 @@ describe('FirebaseIdTokenVerifier', () => {
     process.env = { ...originalEnv, FIREBASE_PROJECT_ID: 'test-project' };
     delete process.env.FIREBASE_AUTH_EMULATOR_HOST;
     mockVerifyIdToken.mockReset();
-    mockInitializeApp.mockReset().mockReturnValue({ name: 'seven-wonders-auth' });
+    mockInitializeApp
+      .mockReset()
+      .mockReturnValue({ name: 'seven-wonders-auth' });
     mockGetApps.mockReset().mockReturnValue([]);
   });
 

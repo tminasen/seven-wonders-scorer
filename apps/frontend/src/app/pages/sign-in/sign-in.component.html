@@ -1,6 +1,8 @@
 <div class="flex flex-col items-center justify-center min-h-[70vh] p-4">
   <div class="w-full max-w-md p-6 bg-white rounded-lg shadow-md">
-    <h2 class="text-text_black text-2xl font-bold text-center mb-6">7 Wonders Scorer - ログイン</h2>
+    <h2 class="text-text_black text-2xl font-bold text-center mb-6">
+      7 Wonders Scorer - ログイン
+    </h2>
 
     <p class="text-sm text-gray-700 mb-6 text-center">
       ルームに参加するには、Google アカウントでログインしてください
@@ -8,7 +10,10 @@
 
     <!-- エラーメッセージ -->
     @if (errorMessage()) {
-      <div class="text-red-500 text-sm p-2 mb-4 bg-red-50 rounded-md" role="alert">
+      <div
+        class="text-red-500 text-sm p-2 mb-4 bg-red-50 rounded-md"
+        role="alert"
+      >
         {{ errorMessage() }}
       </div>
     }
@@ -20,7 +25,7 @@
       [disabled]="isLoading()"
       (click)="signInWithGoogle()"
       data-testid="google-sign-in"
-      >
+    >
       {{ isLoading() ? 'ログイン中...' : 'Google でログイン' }}
     </button>
   </div>

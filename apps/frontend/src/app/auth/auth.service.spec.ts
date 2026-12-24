@@ -12,7 +12,9 @@ describe('AuthService', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({});
-    client = TestBed.inject(FirebaseAuthClient) as unknown as FakeFirebaseAuthClient;
+    client = TestBed.inject(
+      FirebaseAuthClient,
+    ) as unknown as FakeFirebaseAuthClient;
     service = TestBed.inject(AuthService);
   });
 

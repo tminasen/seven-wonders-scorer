@@ -59,17 +59,20 @@ describe('createSocketAuthMiddleware', () => {
     ['a number', 123],
     ['an empty string', ''],
     ['a too long string', 'a'.repeat(4097)],
-  ])('should reject a token that is %s without verifying it', async (_, token) => {
-    // Given
-    const socket = createSocket({ token });
+  ])(
+    'should reject a token that is %s without verifying it',
+    async (_, token) => {
+      // Given
+      const socket = createSocket({ token });
 
-    // When
-    const error = await run(socket);
+      // When
+      const error = await run(socket);
 
-    // Then
-    expect(error?.message).toBe(UNAUTHORIZED_MESSAGE);
-    expect(verify).not.toHaveBeenCalled();
-  });
+      // Then
+      expect(error?.message).toBe(UNAUTHORIZED_MESSAGE);
+      expect(verify).not.toHaveBeenCalled();
+    },
+  );
 
   it('should reject an invalid token without leaking the reason', async () => {
     // Given

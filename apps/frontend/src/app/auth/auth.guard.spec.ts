@@ -21,7 +21,9 @@ describe('auth guards', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({});
-    client = TestBed.inject(FirebaseAuthClient) as unknown as FakeFirebaseAuthClient;
+    client = TestBed.inject(
+      FirebaseAuthClient,
+    ) as unknown as FakeFirebaseAuthClient;
     router = TestBed.inject(Router);
   });
 

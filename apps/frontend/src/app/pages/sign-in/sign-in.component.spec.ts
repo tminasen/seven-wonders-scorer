@@ -23,7 +23,9 @@ describe('SignInComponent', () => {
       imports: [SignInComponent],
     }).compileComponents();
 
-    client = TestBed.inject(FirebaseAuthClient) as unknown as FakeFirebaseAuthClient;
+    client = TestBed.inject(
+      FirebaseAuthClient,
+    ) as unknown as FakeFirebaseAuthClient;
     navigate = jest
       .spyOn(TestBed.inject(Router), 'navigate')
       .mockResolvedValue(true);
